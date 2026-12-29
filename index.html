@@ -230,7 +230,16 @@ async function exigirLogin(){
  const sb=supabase.createClient(SB,SK,{auth:{persistSession:true,storageKey:'sistema-ip-auth'}});
  const {data:{session}}=await sb.auth.getSession();
  if(!session){
-  if(window.self!==window.top)throw new Error('entre pelo Portal IP: abra '+location.href.split('#')[0]+' em uma nova aba');
+  if(window.self!==window.top){
+   // Incorporado no SharePoint, o navegador não compartilha o login: abre em nova aba.
+   const a=document.createElement('a');a.href=location.href.split('#')[0];a.target='_blank';a.rel='noopener';a.textContent='Entrar e abrir o painel';
+   a.style.cssText='display:inline-block;background:#B3DD64;color:#07583C;font-weight:700;padding:12px 22px;border-radius:2px;text-decoration:none;margin-top:16px';
+   const c=document.createElement('div'),x=document.createElement('p');x.textContent='Este painel agora pede o login do Portal IP. Ele abre em uma nova aba.';x.style.margin='0';
+   const m=document.createElement('div');m.append(x,a);c.append(m);
+   c.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#07583C;color:#fff;display:flex;justify-content:center;padding:48px 20px;text-align:center;font-size:18px';
+   document.body.append(c);
+   return new Promise(()=>{});
+  }
   location.replace(PORTAL_URL+'?voltar='+encodeURIComponent(location.href.split('#')[0]));
   return new Promise(()=>{});
  }
