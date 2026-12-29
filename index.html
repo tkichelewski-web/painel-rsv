@@ -21,6 +21,7 @@ h2{font-size:22px;font-weight:800;margin:0 0 4px;line-height:1.2}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
 </head>
 <body>
 
@@ -222,9 +223,26 @@ let R=[],CARGA='';
 const nv=v=>v==null?'':String(v).trim();
 const NF='Não encontrado no ATIVOS';
 const okH=v=>v&&v!==NF;
+// Login do Portal IP: sem sessão, volta ao portal; a leitura usa o token da pessoa (RLS confere se está ativa).
+const PORTAL_URL='https://tkichelewski-web.github.io/portal-ip/';
+async function exigirLogin(){
+ if(!window.supabase)throw new Error('a biblioteca de login não carregou');
+ const sb=supabase.createClient(SB,SK,{auth:{persistSession:true,storageKey:'sistema-ip-auth'}});
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){
+  if(window.self!==window.top)throw new Error('entre pelo Portal IP: abra '+location.href.split('#')[0]+' em uma nova aba');
+  location.replace(PORTAL_URL+'?voltar='+encodeURIComponent(location.href.split('#')[0]));
+  return new Promise(()=>{});
+ }
+ const {data:usr,error}=await sb.from('usuarios').select('ativo').eq('auth_id',session.user.id).maybeSingle();
+ if(error)throw new Error('não foi possível conferir seu acesso');
+ if(!usr||usr.ativo===false)throw new Error('seu e-mail não tem acesso ao Portal IP');
+ return {apikey:SK,Authorization:'Bearer '+session.access_token};
+}
 async function carregar(){
+ const H=await exigirLogin();
  const out=[];let de=0;
- while(true){const r=await fetch(SB+'/rest/v1/rsv?select=*&order=id',{headers:{apikey:SK,Authorization:'Bearer '+SK,Range:`${de}-${de+999}`}});
+ while(true){const r=await fetch(SB+'/rest/v1/rsv?select=id,data,criado,unidade,tipo,empresa,area_abordado,area_observador,regra,classificacao,medida,situacao,diretoria_abordado,gerencia_abordado,gerencia_observador,data_aviso,data_medida,carga&order=id',{headers:{...H,Range:`${de}-${de+999}`}});
   if(!r.ok)throw new Error('Supabase respondeu '+r.status);const j=await r.json();out.push(...j);if(j.length<1000)break;de+=1000;}
  R=out.map(x=>{const ga=nv(x.gerencia_abordado),da=nv(x.diretoria_abordado),tp=nv(x.tipo);
   const semG=tp==='Terceiro'?'Terceiro sem matrícula no ATIVOS':'Não identificada no ATIVOS';
